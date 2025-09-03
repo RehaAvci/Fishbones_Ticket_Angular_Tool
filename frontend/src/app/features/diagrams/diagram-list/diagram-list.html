@@ -1,0 +1,165 @@
+<!-- Top banner -->
+<div class="dl-banner">
+  <div class="dl-banner-content">
+    <div class="spacer"></div>
+
+    <!-- Profile button + menu -->
+    <div class="profile-wrap" (click)="$event.stopPropagation()">
+      <button
+        class="profile-btn"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="profileMenuOpen"
+        (click)="toggleProfileMenu($event)"
+        aria-label="Profile"
+      >
+        <mat-icon>account_circle</mat-icon>
+      </button>
+
+      <div class="profile-menu" *ngIf="profileMenuOpen" role="menu">
+        <div class="pm-header">
+          <mat-icon class="pm-avatar">person</mat-icon>
+          <div class="pm-name">{{ user?.displayName || 'Signed in' }}</div>
+        </div>
+
+        <button class="pm-item danger" role="menuitem" (click)="logout()">
+          <mat-icon class="pm-icon">logout</mat-icon>
+          <span>Log out</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="dl-container">
+  <!-- Title & primary action -->
+  <header class="dl-header">
+    <h1 class="dl-title">Your Diagrams</h1>
+    <button class="btn-primary" (click)="create()">+ Create New</button>
+  </header>
+
+  <div class="dl-inline-error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+  <!-- Empty state -->
+  <div class="dl-empty" *ngIf="(!mine?.length) && (!shared?.length)">
+    <div class="dl-empty-card">
+      <div class="dl-empty-title">No diagrams yet</div>
+      <div class="dl-empty-sub">Click “+ Create New” to start your first diagram.</div>
+    </div>
+  </div>
+
+  <!-- Header row -->
+  <div class="dl-list" *ngIf="(mine?.length) || (shared?.length)">
+    <div class="dl-row dl-row--head">
+      <button class="hd hd--name" (click)="sortBy('name')" [attr.aria-sort]="ariaSort('name')">
+        Name
+        <mat-icon class="sort" *ngIf="sortKey==='name'">{{ sortDir==='asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+      </button>
+      <button class="hd hd--edited" (click)="sortBy('edited')" [attr.aria-sort]="ariaSort('edited')">
+        Last edited
+        <mat-icon class="sort" *ngIf="sortKey==='edited'">{{ sortDir==='asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+      </button>
+      <button class="hd hd--owner" (click)="sortBy('owner')" [attr.aria-sort]="ariaSort('owner')">
+        Owner
+        <mat-icon class="sort" *ngIf="sortKey==='owner'">{{ sortDir==='asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+      </button>
+      <div class="hd hd--actions" aria-hidden="true">Actions</div>
+    </div>
+
+    <!-- Rows -->
+    <div
+      class="dl-row dl-card"
+      [class.menu-open]="openMenuId === d.id"
+      *ngFor="let d of itemsSorted; trackBy: trackById"
+      (click)="open(d.id)"
+      tabindex="0"
+      (keydown.enter)="open(d.id)"
+      aria-label="Open diagram {{ d.name || 'Untitled' }}"
+    >
+      <!-- Name -->
+      <div class="cell cell--name">
+        <span class="name">{{ d.name || 'Untitled' }}</span>
+        <span class="badge" *ngIf="$any(d).role">
+          {{ $any(d).ownerName ? 'Shared With You' : 'You' }} • {{ $any(d).role | titlecase }}
+        </span>
+      </div>
+
+      <!-- Last edited -->
+      <div class="cell cell--edited">
+        {{ lastEdited(d) | date:'mediumDate' }}
+      </div>
+
+      <!-- Owner -->
+      <div class="cell cell--owner">
+        {{ ownerOf(d) }}
+      </div>
+
+      <!-- Actions -->
+      <div class="cell cell--actions" (click)="$event.stopPropagation()">
+        <button
+          class="btn-kebab"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="openMenuId === d.id"
+          (click)="toggleMenu(d.id, $event)"
+        >
+          <mat-icon>more_vert</mat-icon>
+        </button>
+
+        <div class="kebab-menu" role="menu" *ngIf="openMenuId === d.id">
+          <button role="menuitem" class="kitem" (click)="open(d.id); closeMenu()">
+            <mat-icon class="kicon">open_in_new</mat-icon> Open
+          </button>
+
+          <!-- ✅ Rename now opens a popover -->
+          <button role="menuitem" class="kitem" (click)="openRename(d, $event)">
+            <mat-icon class="kicon">edit</mat-icon> Rename
+          </button>
+
+<button
+  role="menuitem"
+  class="kitem danger"
+  *ngIf="(!$any(d).role) || $any(d).role==='OWNER' || $any(d).role==='EDITOR'"
+  [disabled]="isDeleting(d.id)"
+  (click)="del(d.id); closeMenu()">
+  <mat-icon class="kicon">delete</mat-icon>
+  {{ isDeleting(d.id) ? 'Deleting…' : 'Delete' }}
+</button>
+
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ✅ RENAME POPOVER (anchored near the kebab/menu; outside the list for layout sanity) -->
+  <div
+    *ngIf="renameOpen && renameFor"
+    #renamePanel
+    class="popover popover--fixed"
+    [style.left.px]="renameX"
+    [style.top.px]="renameY"
+    (mousedown)="$event.stopPropagation()"
+    (click)="$event.stopPropagation()">
+    <h4>Rename “{{ renameFor?.name || 'Untitled diagram' }}”</h4>
+
+    <form class="row" #renameForm="ngForm" (ngSubmit)="applyRename()">
+      <input
+        type="text"
+        name="name"
+        [(ngModel)]="renameName"
+        placeholder="New name"
+        required
+        maxlength="120" />
+
+      <div class="actions">
+        <button class="btn" type="button" (click)="renameOpen=false">Cancel</button>
+        <button class="btn primary" type="submit" [disabled]="renameForm.invalid || renameLoading">
+          {{ renameLoading ? 'Saving…' : 'Save' }}
+        </button>
+      </div>
+
+      <div *ngIf="renameError" class="hint" style="color:#b42318">{{ renameError }}</div>
+    </form>
+  </div>
+</div>
+
+

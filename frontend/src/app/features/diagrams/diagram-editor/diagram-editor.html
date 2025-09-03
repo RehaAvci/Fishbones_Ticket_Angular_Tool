@@ -1,0 +1,133 @@
+<div class="editor-wrap">
+
+  <div *ngIf="diagram" class="editor-header-row">
+    <!-- LEFT BOX -->
+    <div class="editor-header-box">
+      <button class="btn-icon btn-icon--primary" routerLink="/diagrams" aria-label="Back">
+        <mat-icon>arrow_back_ios</mat-icon>
+      </button>
+
+      <ng-container *ngIf="!editingName; else editBlock">
+        <h2 class="page-title">{{ diagram.name || 'Untitled diagram' }}</h2>
+        <button class="btn-icon btn-icon--secondary" (click)="editingName = true" aria-label="Edit name">
+          <mat-icon>edit</mat-icon>
+        </button>
+      </ng-container>
+
+      <ng-template #editBlock>
+        <input [(ngModel)]="diagram.name" placeholder="Enter diagram name" class="title-input" />
+<button class="btn secondary" (click)="save()" [disabled]="saving">
+  {{ saving ? 'Saving…' : 'Save' }}
+</button>        <button class="btn" (click)="editingName = false">Cancel</button>
+      </ng-template>
+    </div>
+
+    <!-- RIGHT BOX -->
+    <div class="editor-header-box editor-header-box--right">
+      <button class="btn primary" (click)="toggleShare($event)">Share</button>
+      <button class="btn-icon btn-icon--primary profile-btn" aria-label="Profile">
+        <mat-icon>account_circle</mat-icon>
+      </button>
+    </div>
+  </div> <!-- ✅ CLOSE the header row here -->
+
+  <!-- SHARE POPOVER (keep it outside the header row) -->
+  <div
+    *ngIf="shareOpen && diagram"
+    #sharePanel
+    class="popover popover--fixed"
+    [style.left.px]="shareX"
+    [style.top.px]="shareY"
+    (mousedown)="$event.stopPropagation()"
+    (click)="$event.stopPropagation()">
+    <h4>Share this diagram</h4>
+
+    <form class="row" #shareForm="ngForm" (ngSubmit)="shareInvite()">
+      <input
+        type="email"
+        name="email"
+        [(ngModel)]="shareEmail"
+        placeholder="user@example.com"
+        required
+        email
+      />
+
+      <div style="display:flex; gap:8px; align-items:center;">
+        <label for="role" style="font-size:12px; color:#667085;">Role</label>
+        <select id="role" name="role" [(ngModel)]="shareRole"
+                style="padding:6px 8px; border:1px solid #cfd4dc; border-radius:6px;">
+          <option value="EDITOR">Editor</option>
+          <option value="VIEWER">Viewer</option>
+        </select>
+      </div>
+
+      <div class="actions">
+        <button class="btn" type="button" (click)="shareOpen=false">Cancel</button>
+        <button class="btn primary" type="submit" [disabled]="shareForm.invalid || shareLoading">
+          {{ shareLoading ? 'Sharing…' : 'Share' }}
+        </button>
+      </div>
+
+      <div *ngIf="shareError" class="hint" style="color:#b42318">{{ shareError }}</div>
+      <div *ngIf="shareSuccess" class="hint" style="color:#067647">{{ shareSuccess }}</div>
+    </form>
+  </div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <button class="btn outline" (click)="addRoot()">+ Add Section</button>
+    <button class="btn secondary" (click)="save()">Save</button>
+    <span *ngIf="savedAt" class="hint">Saved {{ savedAt }}</span>
+  </div>
+
+  <!-- RENDERER -->
+  <app-fishbone-renderer
+    [bones]="diagram?.bones || []"
+    [effect]="diagram?.effect || ''"
+    [selectedId]="selectedId"
+    [refreshOnClick]="'redraw'"   
+
+    (boneClick)="openEditor($event)"
+    (effectClick)="openEffectEditor($event)">
+  </app-fishbone-renderer>
+
+  <!-- BONE POPOVER -->
+  <div
+    *ngIf="editing"
+    #panel
+    class="popover"
+    [style.left.px]="panelX"
+    [style.top.px]="panelY"
+    (mousedown)="$event.stopPropagation()"
+    (click)="$event.stopPropagation()">
+    <h4>Edit bone</h4>
+    <div class="row">
+      <input [(ngModel)]="editing.label" placeholder="Label" />
+      <input [(ngModel)]="editing.info" placeholder="Optional info (e.g., best-known method)" />
+      <div class="actions">
+        <button class="btn" (click)="addChild()">+ Child</button>
+        <button class="btn" (click)="remove()">Delete</button>
+        <button class="btn primary" (click)="applyAndClose()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EFFECT POPOVER -->
+  <div
+    *ngIf="editingEffect"
+    class="popover"
+    [style.left.px]="effectPanelX"
+    [style.top.px]="effectPanelY"
+    (mousedown)="$event.stopPropagation()"
+    (click)="$event.stopPropagation()">
+    <h4>Edit effect</h4>
+    <div class="row">
+      <input [(ngModel)]="diagram!.effect" placeholder="Effect" />
+      <div class="actions">
+        <button class="btn primary" (click)="applyAndClose()">Update</button>
+        <button class="btn" (click)="editingEffect = false">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+</div>
